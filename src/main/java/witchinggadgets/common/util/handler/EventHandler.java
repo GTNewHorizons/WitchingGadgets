@@ -317,6 +317,18 @@ public class EventHandler {
                                 ItemWandCasting wand = (ItemWandCasting) wandStack.getItem();
                                 wand.addVis(wandStack, a, primals.getAmount(a), true);
                             }
+                    if (al.size() > 0) {
+                        AspectList primals = ResearchManager.reduceToPrimals(al);
+                        if (primals != null && primals.size() > 0) {
+                            Aspect a = primals.getAspects()[player.getRNG().nextInt(primals.size())];
+                            if (a != null) {
+                                int slot = InventoryUtils.isWandInHotbarWithRoom(a, 1, player);
+                                if (slot >= 0) {
+                                    final ItemStack wandStack = player.inventory.mainInventory[slot];
+                                    ItemWandCasting wand = (ItemWandCasting) wandStack.getItem();
+                                    wand.addVis(wandStack, a, primals.getAmount(a), true);
+                                }
+                            }
                         }
                     }
                     event.item.setDead();
