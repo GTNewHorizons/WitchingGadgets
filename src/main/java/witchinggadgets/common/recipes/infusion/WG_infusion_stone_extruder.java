@@ -27,7 +27,7 @@ public class WG_infusion_stone_extruder {
                     ItemList.Machine_HV_RockBreaker.get(1L),
                     new ItemStack[] { ItemList.Conveyor_Module_HV.get(1L),
                             new ItemStack(ConfigBlocks.blockCrystal, 1, 5), new ItemStack(Items.lava_bucket),
-                            new ItemStack(ConfigBlocks.blockCrystal, 1, 3), ItemList.IC2_EnergyCrystal.getWildcard(1L),
+                            new ItemStack(ConfigBlocks.blockCrystal, 1, 3), ItemList.EnergyCrystal.get(1L),
                             new ItemStack(ConfigBlocks.blockCrystal, 1, 3), new ItemStack(Items.water_bucket),
                             new ItemStack(ConfigBlocks.blockCrystal, 1, 5) });
         } else {
