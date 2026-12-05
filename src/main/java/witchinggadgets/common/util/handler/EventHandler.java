@@ -307,7 +307,7 @@ public class EventHandler {
                 for (ItemStack f : filter) if (OreDictionary.itemMatches(f, dropStack, true)) {
                     AspectList al = ThaumcraftCraftingManager.getObjectTags(dropStack);
                     al = ThaumcraftCraftingManager.getBonusTags(dropStack, al);
-                    if (al.size() >= 0) {
+                    if (al.size() > 0) {
                         AspectList primals = ResearchManager.reduceToPrimals(al);
                         Aspect a = primals.getAspects()[player.getRNG().nextInt(primals.size())];
                         if (a != null) {
