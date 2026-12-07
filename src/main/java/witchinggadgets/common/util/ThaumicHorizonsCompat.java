@@ -71,6 +71,7 @@ public final class ThaumicHorizonsCompat {
                     new ChatComponentTranslation(w, warning[1], warning[2], warning[3])
                             .setChatStyle(new ChatStyle().setColor(EnumChatFormatting.DARK_GRAY)));
         }
+        ItemMaterials.sendInfusionWarningHighlights(player, world, vat.xCoord, vat.zCoord, warnings);
         return true;
     }
 }

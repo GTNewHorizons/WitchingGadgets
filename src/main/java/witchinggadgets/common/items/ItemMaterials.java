@@ -4,8 +4,10 @@ import java.awt.Color;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map.Entry;
+import java.util.Set;
 
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.texture.IIconRegister;
@@ -14,6 +16,7 @@ import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -61,6 +64,7 @@ import witchinggadgets.common.blocks.tiles.TileEntityCuttingTable;
 import witchinggadgets.common.util.Lib;
 import witchinggadgets.common.util.ThaumicHorizonsCompat;
 import witchinggadgets.common.util.Utilities;
+import witchinggadgets.common.util.network.message.MessageHighlightBlocks;
 
 public class ItemMaterials extends Item {
 
@@ -388,6 +392,7 @@ public class ItemMaterials extends Item {
                             new ChatComponentTranslation(w, warning[1], warning[2], warning[3])
                                     .setChatStyle(new ChatStyle().setColor(EnumChatFormatting.DARK_GRAY)));
                 }
+                sendInfusionWarningHighlights(player, world, targetX, targetZ, warnings);
                 return true;
             }
             if (Loader.isModLoaded("ThaumicHorizons")
@@ -470,6 +475,41 @@ public class ItemMaterials extends Item {
             else warnings.add(new Object[] { "noPartnerStabilizer", cc.posX, cc.posY, cc.posZ });
         }
         return (int) (symmetry + sym);
+    }
+
+    public static void sendInfusionWarningHighlights(EntityPlayer player, World world, int centerX, int centerZ,
+            List<Object[]> warnings) {
+        if (!(player instanceof EntityPlayerMP playerMP)) {
+            return;
+        }
+        Set<ChunkCoordinates> primary = new LinkedHashSet<>();
+        Set<ChunkCoordinates> partner = new LinkedHashSet<>();
+        for (Object[] warning : warnings) {
+            String type = (String) warning[0];
+            int x = (Integer) warning[1];
+            int y = (Integer) warning[2];
+            int z = (Integer) warning[3];
+            primary.add(new ChunkCoordinates(x, y, z));
+            if ("noPartnerStabilizer".equals(type) || "noPartnerPedestal".equals(type)
+                    || "noPartnerItem".equals(type)) {
+                partner.add(new ChunkCoordinates(2 * centerX - x, y, 2 * centerZ - z));
+            }
+        }
+        partner.removeAll(primary);
+        WitchingGadgets.packetHandler.sendTo(
+                new MessageHighlightBlocks(world.provider.dimensionId, toCoordArray(primary), toCoordArray(partner)),
+                playerMP);
+    }
+
+    private static int[] toCoordArray(Set<ChunkCoordinates> coords) {
+        int[] out = new int[coords.size() * 3];
+        int idx = 0;
+        for (ChunkCoordinates cc : coords) {
+            out[idx++] = cc.posX;
+            out[idx++] = cc.posY;
+            out[idx++] = cc.posZ;
+        }
+        return out;
     }
 
     @Override
