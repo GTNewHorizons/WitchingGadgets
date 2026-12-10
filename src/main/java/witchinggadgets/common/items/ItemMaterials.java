@@ -4,8 +4,10 @@ import java.awt.Color;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map.Entry;
+import java.util.Set;
 
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.texture.IIconRegister;
@@ -14,6 +16,7 @@ import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -32,6 +35,7 @@ import net.minecraft.world.World;
 
 import org.lwjgl.input.Keyboard;
 
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import thaumcraft.api.aspects.Aspect;
@@ -58,7 +62,9 @@ import witchinggadgets.client.ClientUtilities;
 import witchinggadgets.common.WGContent;
 import witchinggadgets.common.blocks.tiles.TileEntityCuttingTable;
 import witchinggadgets.common.util.Lib;
+import witchinggadgets.common.util.ThaumicHorizonsCompat;
 import witchinggadgets.common.util.Utilities;
+import witchinggadgets.common.util.network.message.MessageHighlightBlocks;
 
 public class ItemMaterials extends Item {
 
@@ -309,78 +315,9 @@ public class ItemMaterials extends Item {
                 return true;
             }
             if (world.getTileEntity(targetX, targetY, targetZ) instanceof TileInfusionMatrix) {
-                ArrayList<ChunkCoordinates> stabilizers = new ArrayList<>();
-                ArrayList<ChunkCoordinates> pedestals = new ArrayList<>();
                 ArrayList<Object[]> warnings = new ArrayList<>();
                 ArrayList<ItemStack> components = new ArrayList<>();
-
-                for (int xx = -12; xx <= 12; xx++) for (int zz = -12; zz <= 12; zz++) {
-                    boolean skip = false;
-                    for (int yy = -10; yy <= 5; yy++) if (xx != 0 || zz != 0) {
-                        int x = targetX + xx;
-                        int y = targetY + yy;
-                        int z = targetZ + zz;
-
-                        TileEntity te = world.getTileEntity(x, y, z);
-                        if (!skip && te instanceof TilePedestal) {
-                            if (yy >= 0) warnings.add(new Object[] { "pedestalHeight", x, y, z });
-                            else if (Math.abs(xx) > 8 || Math.abs(zz) > 8)
-                                warnings.add(new Object[] { "pedestalPos", x, y, z });
-                            else {
-                                pedestals.add(new ChunkCoordinates(x, y, z));
-                                skip = true;
-                            }
-                        } else {
-                            Block bi = world.getBlock(x, y, z);
-                            if (bi == Blocks.skull || (bi instanceof IInfusionStabiliser
-                                    && ((IInfusionStabiliser) bi).canStabaliseInfusion(world, x, y, z)))
-                                stabilizers.add(new ChunkCoordinates(x, y, z));
-                        }
-                    }
-                }
-                int symmetry = 0;
-                for (ChunkCoordinates cc : pedestals) {
-                    boolean items = false;
-                    int dx = targetX - cc.posX;
-                    int dz = targetZ - cc.posZ;
-
-                    TileEntity te = world.getTileEntity(cc.posX, cc.posY, cc.posZ);
-                    if (te instanceof TilePedestal) {
-                        symmetry += 2;
-                        if (((TilePedestal) te).getStackInSlot(0) != null) {
-                            symmetry += 1;
-                            items = true;
-                            components.add(((TilePedestal) te).getStackInSlot(0));
-                        }
-                    }
-                    int xx = targetX + dx;
-                    int zz = targetZ + dz;
-                    te = world.getTileEntity(xx, cc.posY, zz);
-                    if (te instanceof TilePedestal) {
-                        symmetry -= 2;
-                        if (((TilePedestal) te).getStackInSlot(0) != null) {
-                            if (items) symmetry -= 1;
-                            else warnings.add(new Object[] { "noPartnerItem", xx, cc.posY, zz });
-                        }
-                    } else warnings.add(new Object[] { "noPartnerPedestal", cc.posX, cc.posY, cc.posZ });
-                }
-                float sym = 0.0F;
-                for (ChunkCoordinates cc : stabilizers) {
-                    int dx = targetX - cc.posX;
-                    int dz = targetZ - cc.posZ;
-                    Block bi = world.getBlock(cc.posX, cc.posY, cc.posZ);
-                    if (bi == Blocks.skull || (bi instanceof IInfusionStabiliser
-                            && ((IInfusionStabiliser) bi).canStabaliseInfusion(world, cc.posX, cc.posY, cc.posZ)))
-                        sym += 0.1F;
-                    int xx = targetX + dx;
-                    int zz = targetZ + dz;
-                    bi = world.getBlock(xx, cc.posY, zz);
-                    if (bi == Blocks.skull || (bi instanceof IInfusionStabiliser
-                            && ((IInfusionStabiliser) bi).canStabaliseInfusion(world, xx, cc.posY, zz)))
-                        sym -= 0.2F;
-                    else warnings.add(new Object[] { "noPartnerStabilizer", cc.posX, cc.posY, cc.posZ });
-                }
-                symmetry = ((int) (symmetry + sym));
+                int symmetry = calculateInfusionStability(world, targetX, targetY, targetZ, components, warnings);
                 player.addChatMessage(
                         new ChatComponentTranslation(Lib.CHAT + "infusionInfo.stabilityTotal", (symmetry * -1))
                                 .setChatStyle(new ChatStyle().setColor(EnumChatFormatting.DARK_PURPLE)));
@@ -455,10 +392,124 @@ public class ItemMaterials extends Item {
                             new ChatComponentTranslation(w, warning[1], warning[2], warning[3])
                                     .setChatStyle(new ChatStyle().setColor(EnumChatFormatting.DARK_GRAY)));
                 }
+                sendInfusionWarningHighlights(player, world, targetX, targetZ, warnings);
+                return true;
+            }
+            if (Loader.isModLoaded("ThaumicHorizons")
+                    && ThaumicHorizonsCompat.handleVatMatrixCalculator(world, player, targetX, targetY, targetZ)) {
                 return true;
             }
         }
         return false;
+    }
+
+    public static int calculateInfusionStability(World world, int targetX, int targetY, int targetZ,
+            ArrayList<ItemStack> components, ArrayList<Object[]> warnings) {
+        ArrayList<ChunkCoordinates> stabilizers = new ArrayList<>();
+        ArrayList<ChunkCoordinates> pedestals = new ArrayList<>();
+
+        for (int xx = -12; xx <= 12; xx++) for (int zz = -12; zz <= 12; zz++) {
+            boolean skip = false;
+            for (int yy = -10; yy <= 5; yy++) if (xx != 0 || zz != 0) {
+                int x = targetX + xx;
+                int y = targetY + yy;
+                int z = targetZ + zz;
+
+                TileEntity te = world.getTileEntity(x, y, z);
+                if (!skip && te instanceof TilePedestal) {
+                    if (yy >= 0) warnings.add(new Object[] { "pedestalHeight", x, y, z });
+                    else if (Math.abs(xx) > 8 || Math.abs(zz) > 8)
+                        warnings.add(new Object[] { "pedestalPos", x, y, z });
+                    else {
+                        pedestals.add(new ChunkCoordinates(x, y, z));
+                        skip = true;
+                    }
+                } else {
+                    Block bi = world.getBlock(x, y, z);
+                    if (bi == Blocks.skull || (bi instanceof IInfusionStabiliser
+                            && ((IInfusionStabiliser) bi).canStabaliseInfusion(world, x, y, z)))
+                        stabilizers.add(new ChunkCoordinates(x, y, z));
+                }
+            }
+        }
+        int symmetry = 0;
+        for (ChunkCoordinates cc : pedestals) {
+            boolean items = false;
+            int dx = targetX - cc.posX;
+            int dz = targetZ - cc.posZ;
+
+            TileEntity te = world.getTileEntity(cc.posX, cc.posY, cc.posZ);
+            if (te instanceof TilePedestal) {
+                symmetry += 2;
+                if (((TilePedestal) te).getStackInSlot(0) != null) {
+                    symmetry += 1;
+                    items = true;
+                    components.add(((TilePedestal) te).getStackInSlot(0));
+                }
+            }
+            int xx = targetX + dx;
+            int zz = targetZ + dz;
+            te = world.getTileEntity(xx, cc.posY, zz);
+            if (te instanceof TilePedestal) {
+                symmetry -= 2;
+                if (((TilePedestal) te).getStackInSlot(0) != null) {
+                    if (items) symmetry -= 1;
+                    else warnings.add(new Object[] { "noPartnerItem", xx, cc.posY, zz });
+                }
+            } else warnings.add(new Object[] { "noPartnerPedestal", cc.posX, cc.posY, cc.posZ });
+        }
+        float sym = 0.0F;
+        for (ChunkCoordinates cc : stabilizers) {
+            int dx = targetX - cc.posX;
+            int dz = targetZ - cc.posZ;
+            Block bi = world.getBlock(cc.posX, cc.posY, cc.posZ);
+            if (bi == Blocks.skull || (bi instanceof IInfusionStabiliser
+                    && ((IInfusionStabiliser) bi).canStabaliseInfusion(world, cc.posX, cc.posY, cc.posZ)))
+                sym += 0.1F;
+            int xx = targetX + dx;
+            int zz = targetZ + dz;
+            bi = world.getBlock(xx, cc.posY, zz);
+            if (bi == Blocks.skull || (bi instanceof IInfusionStabiliser
+                    && ((IInfusionStabiliser) bi).canStabaliseInfusion(world, xx, cc.posY, zz)))
+                sym -= 0.2F;
+            else warnings.add(new Object[] { "noPartnerStabilizer", cc.posX, cc.posY, cc.posZ });
+        }
+        return (int) (symmetry + sym);
+    }
+
+    public static void sendInfusionWarningHighlights(EntityPlayer player, World world, int centerX, int centerZ,
+            List<Object[]> warnings) {
+        if (!(player instanceof EntityPlayerMP playerMP)) {
+            return;
+        }
+        Set<ChunkCoordinates> primary = new LinkedHashSet<>();
+        Set<ChunkCoordinates> partner = new LinkedHashSet<>();
+        for (Object[] warning : warnings) {
+            String type = (String) warning[0];
+            int x = (Integer) warning[1];
+            int y = (Integer) warning[2];
+            int z = (Integer) warning[3];
+            primary.add(new ChunkCoordinates(x, y, z));
+            if ("noPartnerStabilizer".equals(type) || "noPartnerPedestal".equals(type)
+                    || "noPartnerItem".equals(type)) {
+                partner.add(new ChunkCoordinates(2 * centerX - x, y, 2 * centerZ - z));
+            }
+        }
+        partner.removeAll(primary);
+        WitchingGadgets.packetHandler.sendTo(
+                new MessageHighlightBlocks(world.provider.dimensionId, toCoordArray(primary), toCoordArray(partner)),
+                playerMP);
+    }
+
+    private static int[] toCoordArray(Set<ChunkCoordinates> coords) {
+        int[] out = new int[coords.size() * 3];
+        int idx = 0;
+        for (ChunkCoordinates cc : coords) {
+            out[idx++] = cc.posX;
+            out[idx++] = cc.posY;
+            out[idx++] = cc.posZ;
+        }
+        return out;
     }
 
     @Override
