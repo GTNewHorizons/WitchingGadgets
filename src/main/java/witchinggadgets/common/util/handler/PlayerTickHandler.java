@@ -24,6 +24,7 @@ import witchinggadgets.WitchingGadgets;
 import witchinggadgets.common.WGContent;
 import witchinggadgets.common.WGModCompat;
 import witchinggadgets.common.blocks.tiles.TileEntitySaunaStove;
+import witchinggadgets.common.items.armor.ItemPrimordialArmor;
 import witchinggadgets.common.util.Lib;
 import witchinggadgets.common.util.Utilities;
 
@@ -34,6 +35,7 @@ public class PlayerTickHandler {
         EntityPlayer player = event.player;
 
         if (player != null && event.phase.equals(TickEvent.Phase.START)) {
+            ItemPrimordialArmor.updateAerFlight(player);
             World world = player.worldObj;
             if (TileEntitySaunaStove.targetedPlayers.containsKey(player.getEntityId())) {
                 TileEntitySaunaStove stove = TileEntitySaunaStove.targetedPlayers.get(player.getEntityId());
