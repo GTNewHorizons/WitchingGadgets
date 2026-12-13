@@ -307,8 +307,8 @@ public class EventHandler {
                 for (ItemStack f : filter) if (OreDictionary.itemMatches(f, dropStack, true)) {
                     AspectList al = ThaumcraftCraftingManager.getObjectTags(dropStack);
                     al = ThaumcraftCraftingManager.getBonusTags(dropStack, al);
-                    if (al.size() >= 0) {
-                        AspectList primals = ResearchManager.reduceToPrimals(al);
+                    AspectList primals = al != null && al.size() > 0 ? ResearchManager.reduceToPrimals(al) : null;
+                    if (primals != null && primals.size() > 0) {
                         Aspect a = primals.getAspects()[player.getRNG().nextInt(primals.size())];
                         if (a != null) {
                             int slot = InventoryUtils.isWandInHotbarWithRoom(a, 1, player);
