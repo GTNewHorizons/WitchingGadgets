@@ -4,14 +4,17 @@ import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.RenderGlobal;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.client.event.FOVUpdateEvent;
@@ -21,7 +24,9 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderLivingEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent.SetArmorModel;
+import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
+import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.oredict.OreDictionary;
 
 import org.lwjgl.input.Mouse;
@@ -58,6 +63,41 @@ public class ClientEventHandler {
     boolean armDisabled = true;
     boolean capeDisabled = true;
     boolean shouldResetSpecialRenders = false;
+
+    private static final long HIGHLIGHT_DURATION_MS = 10_000L;
+    private static final long HIGHLIGHT_FADE_MS = 2_000L;
+    private static volatile HighlightState activeHighlight = null;
+
+    private static final class HighlightState {
+
+        final int dim;
+        final int[] primary;
+        final int[] partner;
+        final long expireTime;
+
+        HighlightState(int dim, int[] primary, int[] partner, long expireTime) {
+            this.dim = dim;
+            this.primary = primary;
+            this.partner = partner;
+            this.expireTime = expireTime;
+        }
+    }
+
+    public static void setInfusionHighlights(int dim, int[] primary, int[] partner) {
+        if ((primary == null || primary.length == 0) && (partner == null || partner.length == 0)) {
+            clearInfusionHighlights();
+            return;
+        }
+        activeHighlight = new HighlightState(
+                dim,
+                primary != null ? primary : new int[0],
+                partner != null ? partner : new int[0],
+                System.currentTimeMillis() + HIGHLIGHT_DURATION_MS);
+    }
+
+    public static void clearInfusionHighlights() {
+        activeHighlight = null;
+    }
 
     @SideOnly(Side.CLIENT)
     @SubscribeEvent()
@@ -382,6 +422,118 @@ public class ClientEventHandler {
                                 baubles.getStackInSlot(2),
                                 true))) {
             if (event.entity.isSneaking()) event.newfov = .25f;
+        }
+    }
+
+    @SideOnly(Side.CLIENT)
+    @SubscribeEvent
+    public void onWorldUnload(WorldEvent.Unload event) {
+        if (event.world.isRemote) {
+            clearInfusionHighlights();
+        }
+    }
+
+    @SideOnly(Side.CLIENT)
+    @SubscribeEvent
+    public void onRenderWorldLast(RenderWorldLastEvent event) {
+        HighlightState state = activeHighlight;
+        if (state == null) {
+            return;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.theWorld == null || mc.renderViewEntity == null) {
+            clearInfusionHighlights();
+            return;
+        }
+        long remaining = state.expireTime - System.currentTimeMillis();
+        if (remaining <= 0L) {
+            clearInfusionHighlights();
+            return;
+        }
+        if (mc.theWorld.provider.dimensionId != state.dim) {
+            return;
+        }
+
+        float fade = remaining < HIGHLIGHT_FADE_MS ? (float) remaining / HIGHLIGHT_FADE_MS : 1.0f;
+        EntityLivingBase view = mc.renderViewEntity;
+        double viewX = view.lastTickPosX + (view.posX - view.lastTickPosX) * event.partialTicks;
+        double viewY = view.lastTickPosY + (view.posY - view.lastTickPosY) * event.partialTicks;
+        double viewZ = view.lastTickPosZ + (view.posZ - view.lastTickPosZ) * event.partialTicks;
+
+        GL11.glPushMatrix();
+        GL11.glTranslated(-viewX, -viewY, -viewZ);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glEnable(GL11.GL_BLEND);
+        OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, 1, 0);
+        GL11.glDepthMask(false);
+        GL11.glLineWidth(2.0F);
+
+        renderHighlightBoxes(state.primary, 1.0f, 0.15f, 0.15f, 0.22f * fade, 0.85f * fade);
+        renderHighlightBoxes(state.partner, 1.0f, 0.85f, 0.15f, 0.18f * fade, 0.85f * fade);
+
+        GL11.glLineWidth(1.0F);
+        GL11.glDepthMask(true);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glDisable(GL11.GL_BLEND);
+        GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+        GL11.glPopMatrix();
+    }
+
+    private static void renderHighlightBoxes(int[] coords, float r, float g, float b, float fillAlpha,
+            float outlineAlpha) {
+        if (coords.length < 3) {
+            return;
+        }
+        Tessellator tess = Tessellator.instance;
+        for (int i = 0; i + 2 < coords.length; i += 3) {
+            double x = coords[i];
+            double y = coords[i + 1];
+            double z = coords[i + 2];
+            double minX = x - 0.002;
+            double minY = y - 0.002;
+            double minZ = z - 0.002;
+            double maxX = x + 1.002;
+            double maxY = y + 1.002;
+            double maxZ = z + 1.002;
+
+            GL11.glColor4f(r, g, b, fillAlpha);
+            tess.startDrawingQuads();
+            // Bottom
+            tess.addVertex(minX, minY, minZ);
+            tess.addVertex(maxX, minY, minZ);
+            tess.addVertex(maxX, minY, maxZ);
+            tess.addVertex(minX, minY, maxZ);
+            // Top
+            tess.addVertex(minX, maxY, maxZ);
+            tess.addVertex(maxX, maxY, maxZ);
+            tess.addVertex(maxX, maxY, minZ);
+            tess.addVertex(minX, maxY, minZ);
+            // North
+            tess.addVertex(minX, minY, minZ);
+            tess.addVertex(minX, maxY, minZ);
+            tess.addVertex(maxX, maxY, minZ);
+            tess.addVertex(maxX, minY, minZ);
+            // South
+            tess.addVertex(maxX, minY, maxZ);
+            tess.addVertex(maxX, maxY, maxZ);
+            tess.addVertex(minX, maxY, maxZ);
+            tess.addVertex(minX, minY, maxZ);
+            // West
+            tess.addVertex(minX, minY, maxZ);
+            tess.addVertex(minX, maxY, maxZ);
+            tess.addVertex(minX, maxY, minZ);
+            tess.addVertex(minX, minY, minZ);
+            // East
+            tess.addVertex(maxX, minY, minZ);
+            tess.addVertex(maxX, maxY, minZ);
+            tess.addVertex(maxX, maxY, maxZ);
+            tess.addVertex(maxX, minY, maxZ);
+            tess.draw();
+
+            GL11.glColor4f(r, g, b, outlineAlpha);
+            RenderGlobal.drawOutlinedBoundingBox(AxisAlignedBB.getBoundingBox(minX, minY, minZ, maxX, maxY, maxZ), -1);
         }
     }
 }
