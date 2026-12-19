@@ -25,6 +25,7 @@ import gregtech.GTMod;
 import gregtech.api.enums.OreMixes;
 import gregtech.api.enums.OrePrefixes;
 import gregtech.api.enums.TCAspects;
+import gregtech.api.enums.materials.FluidShapes;
 import gregtech.api.enums.materials.Materials;
 import gregtech.api.enums.materials.Shapes;
 import gregtech.api.material.AspectRefStack;
@@ -315,10 +316,10 @@ public class WG_alchemic_clusters {
                 boolean blastFurnaceRequired = MaterialUtils.blastFurnaceRequired(material);
 
                 if (!blastFurnaceRequired) {
-                    liquid = MaterialUtils.molten(material, 288);
+                    liquid = MaterialLibAPI.findFluidStack(material, FluidShapes.fluidMolten, 288);
 
                     if (liquid == null) {
-                        liquid = MaterialUtils.fluid(material, 288);
+                        liquid = MaterialLibAPI.findFluidStack(material, FluidShapes.fluidGt, 288);
                     }
                 }
 

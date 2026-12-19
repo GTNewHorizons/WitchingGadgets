@@ -16,6 +16,7 @@ import com.ruling_0.materiallib.api.Shape;
 
 import gregtech.api.enums.GTValues;
 import gregtech.api.enums.TierEU;
+import gregtech.api.enums.materials.FluidShapes;
 import gregtech.api.enums.materials.Materials;
 import gregtech.api.enums.materials.Shapes;
 import gregtech.api.material.GTMaterialFlag;
@@ -41,12 +42,13 @@ public class WG_GT_clusters {
 
             if (material == Materials.Oilsands) {
                 GTValues.RA.stdBuilder().itemInputs(Utilities.copyStackWithSize(cluster, 1))
-                        .fluidOutputs(MaterialUtils.fluid(Materials.OilHeavy, 4000L)).eut(TierEU.RECIPE_MV)
-                        .duration(60 * SECONDS).addTo(centrifugeRecipes);
+                        .fluidOutputs(
+                                MaterialLibAPI.findFluidStack(Materials.OilHeavy, FluidShapes.fluidGt, (int) 4000L))
+                        .eut(TierEU.RECIPE_MV).duration(60 * SECONDS).addTo(centrifugeRecipes);
             } else if (MaterialUtils.hasFlag(material, GTMaterialFlag.ICE_ORE)) {
-                GTValues.RA.stdBuilder().itemInputs(cluster.copy())
-                        .fluidOutputs(MaterialUtils.gas(material, 1000L * oreMultiplier)).duration(5 * SECONDS)
-                        .eut(TierEU.RECIPE_MV).addTo(RecipeMaps.fluidExtractionRecipes);
+                GTValues.RA.stdBuilder().itemInputs(cluster.copy()).fluidOutputs(
+                        MaterialLibAPI.findFluidStack(material, FluidShapes.fluidGt, (int) (1000L * oreMultiplier)))
+                        .duration(5 * SECONDS).eut(TierEU.RECIPE_MV).addTo(RecipeMaps.fluidExtractionRecipes);
             } else {
                 ItemStack dusts = clusterInfo.getPart(Shapes.dust, 1);
                 ItemStack tinyDusts = clusterInfo.getPart(Shapes.dustTiny, 1);
