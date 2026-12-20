@@ -298,7 +298,7 @@ public class WG_alchemic_clusters {
             final AspectList baseAspects = new AspectList();
 
             for (AspectRefStack aspect : MaterialUtils.aspects(material)) {
-                baseAspects.add(TCAspects.valueOf(aspect.name()).getAspect(), aspect.amount());
+                baseAspects.add(aspect.aspect().getAspect(), aspect.amount());
             }
 
             if (WGConfig.allowClusters && rgba != null
