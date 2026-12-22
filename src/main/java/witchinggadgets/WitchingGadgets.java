@@ -40,6 +40,7 @@ import witchinggadgets.common.util.handler.WGWandManager;
 import witchinggadgets.common.util.network.message.MessageChangeAspect;
 import witchinggadgets.common.util.network.message.MessageClientNotifier;
 import witchinggadgets.common.util.network.message.MessageCutGem;
+import witchinggadgets.common.util.network.message.MessageHighlightBlocks;
 import witchinggadgets.common.util.network.message.MessageOpenCloak;
 import witchinggadgets.common.util.network.message.MessagePlaySound;
 import witchinggadgets.common.util.network.message.MessagePrimordialGlove;
@@ -153,6 +154,11 @@ public class WitchingGadgets {
         packetHandler.registerMessage(MessageOpenCloak.HandlerServer.class, MessageOpenCloak.class, 6, Side.SERVER);
 
         packetHandler.registerMessage(MessageSyncGlide.HandlerServer.class, MessageSyncGlide.class, 7, Side.SERVER);
+        packetHandler.registerMessage(
+                MessageHighlightBlocks.HandlerClient.class,
+                MessageHighlightBlocks.class,
+                8,
+                Side.CLIENT);
     }
 
     @Mod.EventHandler
