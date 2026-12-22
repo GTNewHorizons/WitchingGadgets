@@ -26,7 +26,7 @@ public class WG_infusion_ice_solidifier {
                     ItemList.Machine_HV_FluidSolidifier.get(1L),
                     new ItemStack[] { ItemList.Conveyor_Module_HV.get(1L),
                             new ItemStack(ConfigBlocks.blockCrystal, 1, 2), new ItemStack(Blocks.ice),
-                            new ItemStack(ConfigBlocks.blockCrystal, 1, 4), ItemList.IC2_EnergyCrystal.getWildcard(1L),
+                            new ItemStack(ConfigBlocks.blockCrystal, 1, 4), ItemList.EnergyCrystal.get(1L),
                             new ItemStack(ConfigBlocks.blockCrystal, 1, 4), new ItemStack(Blocks.packed_ice),
                             new ItemStack(ConfigBlocks.blockCrystal, 1, 2) });
         } else {
