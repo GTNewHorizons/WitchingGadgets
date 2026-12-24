@@ -135,7 +135,10 @@ public class Utilities {
             NBTTagCompound entityTag = new NBTTagCompound();
             scan.entity.writeToNBT(entityTag);
             tag.setTag("entity", entityTag);
-            tag.setString("entityClass", scan.entity.getClass().getName());
+            String entityId = EntityList.classToStringMapping.get(scan.entity.getClass());
+            // Some mods drop items as their own unregistered EntityItem subclass; only the stack matters for scans
+            if (entityId == null && scan.entity instanceof EntityItem) entityId = "Item";
+            if (entityId != null) tag.setString("entityId", entityId);
         }
         tag.setString("phenomena", scan.phenomena);
         return tag;
@@ -151,8 +154,11 @@ public class Utilities {
         Entity entity = null;
         if (tag.hasKey("entity")) {
             try {
-                Class<? extends Entity> clazz = getRegisteredEntityClass(tag.getString("entityClass"));
-                // Some mods drop items as their own unregistered EntityItem subclass; only the stack matters for scans
+                // Older photos store the class name instead of the entity ID
+                Class<? extends Entity> clazz = tag.hasKey("entityId")
+                        ? EntityList.stringToClassMapping.get(tag.getString("entityId"))
+                        : getRegisteredEntityClass(tag.getString("entityClass"));
+                // Older photos may name an unregistered EntityItem subclass
                 if (clazz == null && tag.getCompoundTag("entity").hasKey("Lifespan")) clazz = EntityItem.class;
                 if (clazz != null) {
                     entity = clazz.getConstructor(World.class).newInstance(world);
