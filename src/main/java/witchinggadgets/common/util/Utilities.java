@@ -153,7 +153,7 @@ public class Utilities {
             try {
                 Class<? extends Entity> clazz = getRegisteredEntityClass(tag.getString("entityClass"));
                 // Some mods drop items as their own unregistered EntityItem subclass; only the stack matters for scans
-                if (clazz == null && tag.getCompoundTag("entity").hasKey("Item")) clazz = EntityItem.class;
+                if (clazz == null && tag.getCompoundTag("entity").hasKey("Lifespan")) clazz = EntityItem.class;
                 if (clazz != null) {
                     entity = clazz.getConstructor(World.class).newInstance(world);
                     entity.readFromNBT(tag.getCompoundTag("entity"));
