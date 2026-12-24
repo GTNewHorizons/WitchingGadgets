@@ -2,7 +2,6 @@ package witchinggadgets.common.util;
 
 import static gregtech.api.enums.GTValues.W;
 
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,11 +14,13 @@ import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.ai.attributes.IAttribute;
 import net.minecraft.entity.ai.attributes.IAttributeInstance;
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -141,8 +142,7 @@ public class Utilities {
     }
 
     /**
-     * Returns a ScanResult from a given NBTTagCompound. Make sure you're passing a valid NBT, otherwise, who knows what
-     * will happen! D=
+     * Returns a ScanResult from a given NBTTagCompound, or null if it is an entity scan without a readable entity.
      */
     public static ScanResult readScanResultFromNBT(NBTTagCompound tag, World world) {
         byte type = tag.getByte("type");
@@ -151,17 +151,28 @@ public class Utilities {
         Entity entity = null;
         if (tag.hasKey("entity")) {
             try {
-                Class<Entity> clazz = (Class<Entity>) Class.forName(tag.getString("entityClass"));
-                Constructor<Entity> cons = clazz.getConstructor(World.class);
-                entity = cons.newInstance(world);
-                entity.readFromNBT(tag.getCompoundTag("entity"));
-            } catch (Exception e) {
+                Class<? extends Entity> clazz = getRegisteredEntityClass(tag.getString("entityClass"));
+                // Some mods drop items as their own unregistered EntityItem subclass; only the stack matters for scans
+                if (clazz == null && tag.getCompoundTag("entity").hasKey("Item")) clazz = EntityItem.class;
+                if (clazz != null) {
+                    entity = clazz.getConstructor(World.class).newInstance(world);
+                    entity.readFromNBT(tag.getCompoundTag("entity"));
+                }
+            } catch (Exception | LinkageError e) {
                 e.printStackTrace();
                 entity = null;
             }
         }
+        if (type == 2 && entity == null) return null;
         String phenomena = tag.getString("phenomena");
         return new ScanResult(type, blockId, blockMeta, entity, phenomena);
+    }
+
+    private static Class<? extends Entity> getRegisteredEntityClass(String className) {
+        for (Class<? extends Entity> clazz : EntityList.classToStringMapping.keySet()) {
+            if (clazz.getName().equals(className)) return clazz;
+        }
+        return null;
     }
 
     /**
