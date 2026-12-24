@@ -157,6 +157,8 @@ public class Utilities {
                 if (clazz != null) {
                     entity = clazz.getConstructor(World.class).newInstance(world);
                     entity.readFromNBT(tag.getCompoundTag("entity"));
+                    // Item entities without a readable stack are dead after loading and would show up as stone
+                    if (entity instanceof EntityItem && entity.isDead) entity = null;
                 }
             } catch (Exception | LinkageError e) {
                 e.printStackTrace();
