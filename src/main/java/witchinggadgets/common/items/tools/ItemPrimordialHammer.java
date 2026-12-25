@@ -256,10 +256,11 @@ public class ItemPrimordialHammer extends ItemPickaxe
                     if (!block.canHarvestBlock(player, meta) || !Utilities.isRightMaterial(mat, validMats)) continue;
                     if (!player.capabilities.isCreativeMode && block != Blocks.bedrock) {
                         int localMeta = world.getBlockMetadata(x, y, z);
-                        if (block.removedByPlayer(world, player, x, y, z, true))
-                            block.onBlockDestroyedByPlayer(world, x, y, z, localMeta);
                         block.onBlockHarvested(world, x, y, z, localMeta, player);
-                        block.harvestBlock(world, player, x, y, z, localMeta);
+                        if (block.removedByPlayer(world, player, x, y, z, true)) {
+                            block.onBlockDestroyedByPlayer(world, x, y, z, localMeta);
+                            block.harvestBlock(world, player, x, y, z, localMeta);
+                        }
                     } else world.setBlockToAir(x, y, z);
                     if (!world.isRemote) world.playAuxSFX(2001, x, y, z, Block.getIdFromBlock(block) + (meta << 12));
                 }
