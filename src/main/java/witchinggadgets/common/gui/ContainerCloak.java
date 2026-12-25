@@ -9,19 +9,16 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
 import witchinggadgets.common.items.baubles.ItemCloak;
-import witchinggadgets.common.util.Utilities;
 
 public class ContainerCloak extends Container {
 
     private final World worldObj;
     public InventoryCloak input = new InventoryCloak(this);
     ItemStack cloak;
-    EntityPlayer player;
     private static final int POUCH_SLOT_AMOUNT = 27;
 
     public ContainerCloak(InventoryPlayer iinventory, World world, ItemStack cloak) {
         this.worldObj = world;
-        this.player = iinventory.player;
         this.cloak = cloak;
 
         for (int a = 0; a < POUCH_SLOT_AMOUNT; a++)
@@ -88,8 +85,6 @@ public class ContainerCloak extends Container {
                 return;
             }
             ItemCloak.setStoredItems(this.cloak, this.input.stackList);
-
-            Utilities.updateActiveMagicalCloak(player, cloak);
         }
     }
 }
