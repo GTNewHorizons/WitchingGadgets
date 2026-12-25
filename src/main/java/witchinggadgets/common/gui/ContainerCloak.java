@@ -3,6 +3,7 @@ package witchinggadgets.common.gui;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.Container;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
@@ -67,6 +68,12 @@ public class ContainerCloak extends Container {
     @Override
     public boolean canInteractWith(EntityPlayer entityplayer) {
         return true;
+    }
+
+    // The worn cloak can be saved or dropped while the GUI is still open, so it must always be up to date.
+    @Override
+    public void onCraftMatrixChanged(IInventory inventory) {
+        if (!this.worldObj.isRemote && this.cloak != null) ItemCloak.setStoredItems(this.cloak, this.input.stackList);
     }
 
     @Override
