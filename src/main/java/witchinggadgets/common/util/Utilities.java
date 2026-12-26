@@ -135,7 +135,7 @@ public class Utilities {
             NBTTagCompound entityTag = new NBTTagCompound();
             scan.entity.writeToNBT(entityTag);
             tag.setTag("entity", entityTag);
-            String entityId = EntityList.classToStringMapping.get(scan.entity.getClass());
+            String entityId = EntityList.getEntityString(scan.entity);
             // Some mods drop items as their own unregistered EntityItem subclass; only the stack matters for scans
             if (entityId == null && scan.entity instanceof EntityItem) entityId = "Item";
             if (entityId != null) tag.setString("entityId", entityId);
