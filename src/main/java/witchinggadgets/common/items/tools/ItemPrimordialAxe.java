@@ -13,6 +13,7 @@ import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.EnumAction;
 import net.minecraft.item.EnumRarity;
 import net.minecraft.item.ItemArmor;
@@ -242,8 +243,8 @@ public class ItemPrimordialAxe extends ItemAxe
 
     @Override
     public boolean onBlockStartBreak(ItemStack stack, int ix, int iy, int iz, EntityPlayer player) {
-        World world = player.worldObj;
-        MovingObjectPosition mop = this.getMovingObjectPositionFromPlayer(world, player, true);
+        if (!(player instanceof EntityPlayerMP playerMP)) return false;
+        MovingObjectPosition mop = this.getMovingObjectPositionFromPlayer(player.worldObj, player, true);
         if (mop == null) return false;
         int side = mop.sideHit;
         int[] range = new int[3];
@@ -254,7 +255,7 @@ public class ItemPrimordialAxe extends ItemAxe
             for (int zz = -range[2]; zz <= range[2]; zz++) for (int xx = -range[0]; xx <= range[0]; xx++) {
                 // The targeted block itself is broken by the game
                 if (xx == 0 && yy == 0 && zz == 0) continue;
-                Utilities.breakExtraBlock(player, ix + xx, iy + yy, iz + zz, validMats);
+                Utilities.breakExtraBlock(playerMP, ix + xx, iy + yy, iz + zz, validMats);
             }
         return false;
     }

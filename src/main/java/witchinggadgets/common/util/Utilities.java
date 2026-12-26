@@ -29,14 +29,17 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemBow;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.ItemSword;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.network.play.client.C07PacketPlayerDigging;
+import net.minecraft.network.Packet;
 import net.minecraft.network.play.server.S23PacketBlockChange;
 import net.minecraft.potion.Potion;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldSettings.GameType;
 import net.minecraftforge.common.ForgeHooks;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.BlockEvent;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.oredict.OreDictionary;
@@ -45,7 +48,6 @@ import org.apache.logging.log4j.Level;
 
 import baubles.api.BaublesApi;
 import baubles.api.expanded.BaubleExpandedSlots;
-import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Loader;
 import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.GTUtility;
@@ -450,11 +452,10 @@ public class Utilities {
     }
 
     /**
-     * Breaks a block next to the one the player is breaking, following the steps of
-     * {@link net.minecraft.server.management.ItemInWorldManager#tryHarvestBlock} on the server and of
-     * {@link net.minecraft.client.multiplayer.PlayerControllerMP#onPlayerDestroyBlock} on the client.
+     * Breaks one neighbouring block on the server. Forge sends the initial block update so the client never has to
+     * guess which neighbours the server will try to break.
      */
-    public static void breakExtraBlock(EntityPlayer player, int x, int y, int z, Material[] validMats) {
+    public static void breakExtraBlock(EntityPlayerMP player, int x, int y, int z, Material[] validMats) {
         World world = player.worldObj;
         if (!world.blockExists(x, y, z)) return;
         Block block = world.getBlock(x, y, z);
@@ -466,37 +467,43 @@ public class Utilities {
         if (block.getPlayerRelativeBlockHardness(player, world, x, y, z) == 0) return;
         if (!creative && !block.canHarvestBlock(player, meta)) return;
 
-        int effectData = Block.getIdFromBlock(block) + (meta << 12);
-        if (world.isRemote) {
-            // Like Forge, wait for the server when the block has a tile entity
-            if (block.hasTileEntity(meta)) return;
-            world.playAuxSFX(2001, x, y, z, effectData);
-            if (block.removedByPlayer(world, player, x, y, z)) {
+        GameType gameType = player.theItemInWorldManager.getGameType();
+        BlockEvent.BreakEvent event;
+        if (player.playerNetServerHandler != null) {
+            // Forge also restores the block and its tile entity on cancellation.
+            event = ForgeHooks.onBlockBreakEvent(world, gameType, player, x, y, z);
+        } else {
+            // Forge 1.7.10 assumes a connection. Keep its event and game mode checks for fake players without one.
+            event = new BlockEvent.BreakEvent(x, y, z, world, block, meta, player);
+            ItemStack held = player.getHeldItem();
+            event.setCanceled(
+                    (gameType.isAdventure() && !player.isCurrentToolAdventureModeExempt(x, y, z))
+                            || (gameType.isCreative() && held != null && held.getItem() instanceof ItemSword));
+            MinecraftForge.EVENT_BUS.post(event);
+        }
+        if (event.isCanceled()) return;
+
+        // An event handler may have changed the block after Forge sent the initial update.
+        if (world.getBlock(x, y, z) == block && world.getBlockMetadata(x, y, z) == meta) {
+            world.playAuxSFX(2001, x, y, z, Block.getIdFromBlock(block) + (meta << 12));
+            block.onBlockHarvested(world, x, y, z, meta, player);
+            if (block.removedByPlayer(world, player, x, y, z, !creative)) {
                 block.onBlockDestroyedByPlayer(world, x, y, z, meta);
+                if (!creative) {
+                    block.harvestBlock(world, player, x, y, z, meta);
+                    block.dropXpOnBlockBreak(world, x, y, z, event.getExpToDrop());
+                }
+                return;
             }
-            // "Stop digging" makes the server send the block back if it is still there
-            FMLCommonHandler.instance().getClientToServerNetworkManager()
-                    .scheduleOutboundPacket(new C07PacketPlayerDigging(1, x, y, z, 0));
-            return;
         }
 
-        // Forge needs a connected player for the break event, which some fake players are not
-        if (!(player instanceof EntityPlayerMP playerMP) || playerMP.playerNetServerHandler == null) return;
-        BlockEvent.BreakEvent event = ForgeHooks
-                .onBlockBreakEvent(world, playerMP.theItemInWorldManager.getGameType(), playerMP, x, y, z);
-        // An event handler may have already replaced the block
-        if (event.isCanceled() || world.getBlock(x, y, z) != block) return;
-
-        world.playAuxSFXAtEntity(player, 2001, x, y, z, effectData);
-        block.onBlockHarvested(world, x, y, z, meta, player);
-        if (block.removedByPlayer(world, player, x, y, z, !creative)) {
-            block.onBlockDestroyedByPlayer(world, x, y, z, meta);
-            if (!creative) {
-                block.harvestBlock(world, player, x, y, z, meta);
-                block.dropXpOnBlockBreak(world, x, y, z, event.getExpToDrop());
+        if (player.playerNetServerHandler != null) {
+            player.playerNetServerHandler.sendPacket(new S23PacketBlockChange(x, y, z, world));
+            TileEntity tile = world.getTileEntity(x, y, z);
+            if (tile != null) {
+                Packet description = tile.getDescriptionPacket();
+                if (description != null) player.playerNetServerHandler.sendPacket(description);
             }
-        } else {
-            playerMP.playerNetServerHandler.sendPacket(new S23PacketBlockChange(x, y, z, world));
         }
     }
 

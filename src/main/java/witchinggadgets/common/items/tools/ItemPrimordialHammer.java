@@ -11,6 +11,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.EnumAction;
 import net.minecraft.item.EnumRarity;
 import net.minecraft.item.ItemPickaxe;
@@ -230,19 +231,19 @@ public class ItemPrimordialHammer extends ItemPickaxe
 
     @Override
     public boolean onBlockStartBreak(ItemStack stack, int ix, int iy, int iz, EntityPlayer player) {
-        World world = player.worldObj;
-        MovingObjectPosition mop = this.getMovingObjectPositionFromPlayer(world, player, true);
+        if (!(player instanceof EntityPlayerMP playerMP) || player.isSneaking()) return false;
+        MovingObjectPosition mop = this.getMovingObjectPositionFromPlayer(player.worldObj, player, true);
         if (mop == null) return false;
         int side = mop.sideHit;
         int[] range = new int[3];
         range[0] = side == 4 || side == 5 ? 0 : 1;
         range[1] = side == 0 || side == 1 ? 0 : 1;
         range[2] = side == 2 || side == 3 ? 0 : 1;
-        if (!player.isSneaking()) for (int yy = -range[1]; yy <= range[1]; yy++)
+        for (int yy = -range[1]; yy <= range[1]; yy++)
             for (int zz = -range[2]; zz <= range[2]; zz++) for (int xx = -range[0]; xx <= range[0]; xx++) {
                 // The targeted block itself is broken by the game
                 if (xx == 0 && yy == 0 && zz == 0) continue;
-                Utilities.breakExtraBlock(player, ix + xx, iy + yy, iz + zz, validMats);
+                Utilities.breakExtraBlock(playerMP, ix + xx, iy + yy, iz + zz, validMats);
             }
         return false;
     }
