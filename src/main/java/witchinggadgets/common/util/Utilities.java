@@ -2,7 +2,6 @@ package witchinggadgets.common.util;
 
 import static gregtech.api.enums.GTValues.W;
 
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,11 +14,13 @@ import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.ai.attributes.IAttribute;
 import net.minecraft.entity.ai.attributes.IAttributeInstance;
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -54,7 +55,6 @@ import thaumcraft.common.items.baubles.ItemAmuletVis;
 import thaumcraft.common.items.wands.ItemWandCasting;
 import thaumcraft.common.tiles.TileNode;
 import witchinggadgets.WitchingGadgets;
-import witchinggadgets.common.WGContent;
 import witchinggadgets.common.items.baubles.ItemCloak;
 import witchinggadgets.mixins.early.minecraft.EntityLivingAccessor;
 
@@ -134,15 +134,17 @@ public class Utilities {
             NBTTagCompound entityTag = new NBTTagCompound();
             scan.entity.writeToNBT(entityTag);
             tag.setTag("entity", entityTag);
-            tag.setString("entityClass", scan.entity.getClass().getName());
+            String entityId = EntityList.getEntityString(scan.entity);
+            // Some mods drop items as their own unregistered EntityItem subclass; only the stack matters for scans
+            if (entityId == null && scan.entity instanceof EntityItem) entityId = "Item";
+            if (entityId != null) tag.setString("entityId", entityId);
         }
         tag.setString("phenomena", scan.phenomena);
         return tag;
     }
 
     /**
-     * Returns a ScanResult from a given NBTTagCompound. Make sure you're passing a valid NBT, otherwise, who knows what
-     * will happen! D=
+     * Returns a ScanResult from a given NBTTagCompound, or null if it is an entity scan without a readable entity.
      */
     public static ScanResult readScanResultFromNBT(NBTTagCompound tag, World world) {
         byte type = tag.getByte("type");
@@ -151,17 +153,33 @@ public class Utilities {
         Entity entity = null;
         if (tag.hasKey("entity")) {
             try {
-                Class<Entity> clazz = (Class<Entity>) Class.forName(tag.getString("entityClass"));
-                Constructor<Entity> cons = clazz.getConstructor(World.class);
-                entity = cons.newInstance(world);
-                entity.readFromNBT(tag.getCompoundTag("entity"));
-            } catch (Exception e) {
+                // Older photos store the class name instead of the entity ID
+                Class<? extends Entity> clazz = tag.hasKey("entityId")
+                        ? EntityList.stringToClassMapping.get(tag.getString("entityId"))
+                        : getRegisteredEntityClass(tag.getString("entityClass"));
+                // Older photos may name an unregistered EntityItem subclass
+                if (clazz == null && tag.getCompoundTag("entity").hasKey("Lifespan")) clazz = EntityItem.class;
+                if (clazz != null) {
+                    entity = clazz.getConstructor(World.class).newInstance(world);
+                    entity.readFromNBT(tag.getCompoundTag("entity"));
+                    // Item entities without a readable stack are dead after loading and would show up as stone
+                    if (entity instanceof EntityItem && entity.isDead) entity = null;
+                }
+            } catch (Exception | LinkageError e) {
                 e.printStackTrace();
                 entity = null;
             }
         }
+        if (type == 2 && entity == null) return null;
         String phenomena = tag.getString("phenomena");
         return new ScanResult(type, blockId, blockMeta, entity, phenomena);
+    }
+
+    private static Class<? extends Entity> getRegisteredEntityClass(String className) {
+        for (Class<? extends Entity> clazz : EntityList.classToStringMapping.keySet()) {
+            if (clazz.getName().equals(className)) return clazz;
+        }
+        return null;
     }
 
     /**
@@ -348,20 +366,6 @@ public class Utilities {
                 .getStackInSlot(BaubleExpandedSlots.getIndexesOfAssignedSlotsOfType(BaubleExpandedSlots.capeType)[0]);
         if (capeSlot != null && capeSlot.getItem() instanceof ItemCloak) list.add(capeSlot);
         return list.toArray(new ItemStack[0]);
-    }
-
-    public static void updateActiveMagicalCloak(EntityPlayer player, ItemStack cloak) {
-        if (cloak != null && cloak.getItem().equals(WGContent.ItemKama)) {
-            ItemStack capeSlot = BaublesApi.getBaubles(player).getStackInSlot(
-                    BaubleExpandedSlots.getIndexesOfAssignedSlotsOfType(BaubleExpandedSlots.capeType)[0]);
-            if (capeSlot != null && capeSlot.getItem() instanceof ItemCloak) {
-                if (capeSlot.getItemDamage() == cloak.getItemDamage())
-                    BaublesApi.getBaubles(player).setInventorySlotContents(
-                            BaubleExpandedSlots.getIndexesOfAssignedSlotsOfType(BaubleExpandedSlots.capeType)[0],
-                            cloak);
-                BaublesApi.getBaubles(player).markDirty();
-            }
-        }
     }
 
     static Class<?> c_tconProjectileWeapon;

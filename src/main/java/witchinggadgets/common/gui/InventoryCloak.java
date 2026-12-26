@@ -31,6 +31,7 @@ public class InventoryCloak implements IInventory {
         if (this.stackList[i] != null) {
             ItemStack itemstack = this.stackList[i];
             this.stackList[i] = null;
+            this.markDirty();
             return itemstack;
         }
         return null;
@@ -53,6 +54,7 @@ public class InventoryCloak implements IInventory {
             if (this.stackList[i].stackSize == 0) {
                 this.stackList[i] = null;
             }
+            this.markDirty();
             return itemstack;
         }
         return null;
@@ -64,6 +66,7 @@ public class InventoryCloak implements IInventory {
 
         if (stack != null && stack.stackSize > this.getInventoryStackLimit())
             stack.stackSize = this.getInventoryStackLimit();
+        this.markDirty();
     }
 
     @Override
@@ -83,7 +86,9 @@ public class InventoryCloak implements IInventory {
     }
 
     @Override
-    public void markDirty() {}
+    public void markDirty() {
+        this.container.onCraftMatrixChanged(this);
+    }
 
     @Override
     public boolean isUseableByPlayer(EntityPlayer entityplayer) {
