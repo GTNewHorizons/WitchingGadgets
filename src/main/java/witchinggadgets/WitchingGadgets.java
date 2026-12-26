@@ -149,7 +149,6 @@ public class WitchingGadgets {
                 .registerMessage(MessageChangeAspect.HandlerServer.class, MessageChangeAspect.class, 3, Side.SERVER);
         packetHandler.registerMessage(MessageCutGem.HandlerServer.class, MessageCutGem.class, 4, Side.SERVER);
 
-        packetHandler.registerMessage(MessageOpenCloak.HandlerClient.class, MessageOpenCloak.class, 5, Side.CLIENT);
         packetHandler.registerMessage(MessageOpenCloak.HandlerServer.class, MessageOpenCloak.class, 6, Side.SERVER);
 
         packetHandler.registerMessage(MessageSyncGlide.HandlerServer.class, MessageSyncGlide.class, 7, Side.SERVER);

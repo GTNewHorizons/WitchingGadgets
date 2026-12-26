@@ -1,56 +1,34 @@
 package witchinggadgets.common.util.network.message;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.MathHelper;
-import net.minecraft.world.World;
-import net.minecraftforge.common.DimensionManager;
 
+import baubles.api.BaublesApi;
+import baubles.api.expanded.BaubleExpandedSlots;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
 import witchinggadgets.WitchingGadgets;
+import witchinggadgets.common.items.baubles.ItemCloak;
 
 public class MessageOpenCloak implements IMessage {
 
-    int dim;
-    int playerid;
     int guiid;
 
     public MessageOpenCloak() {}
 
-    public MessageOpenCloak(EntityPlayer player, int guiid) {
-        this.dim = player.worldObj.provider.dimensionId;
-        this.playerid = player.getEntityId();
+    public MessageOpenCloak(int guiid) {
         this.guiid = guiid;
     }
 
     public void toBytes(ByteBuf buf) {
-        buf.writeInt(this.dim);
-        buf.writeInt(this.playerid);
         buf.writeInt(this.guiid);
     }
 
     public void fromBytes(ByteBuf buf) {
-        this.dim = buf.readInt();
-        this.playerid = buf.readInt();
         this.guiid = buf.readInt();
-    }
-
-    public static class HandlerClient implements IMessageHandler<MessageOpenCloak, IMessage> {
-
-        @Override
-        public IMessage onMessage(MessageOpenCloak message, MessageContext ctx) {
-            Minecraft.getMinecraft().thePlayer.openGui(
-                    WitchingGadgets.instance,
-                    message.guiid,
-                    Minecraft.getMinecraft().thePlayer.worldObj,
-                    MathHelper.floor_double(Minecraft.getMinecraft().thePlayer.posX),
-                    MathHelper.floor_double(Minecraft.getMinecraft().thePlayer.posY),
-                    MathHelper.floor_double(Minecraft.getMinecraft().thePlayer.posZ));
-            return null;
-        }
     }
 
     public static class HandlerServer implements IMessageHandler<MessageOpenCloak, IMessage> {
@@ -58,31 +36,29 @@ public class MessageOpenCloak implements IMessage {
         public HandlerServer() {}
 
         public IMessage onMessage(MessageOpenCloak message, MessageContext ctx) {
-            World world = DimensionManager.getWorld(message.dim);
-            if (world == null) {
+            // 4 is the cloak, 5 is the kama
+            if (message.guiid != 4 && message.guiid != 5) return null;
+
+            EntityPlayerMP player = ctx.getServerHandler().playerEntity;
+            String baubleSlot = message.guiid == 4 ? BaubleExpandedSlots.capeType : BaubleExpandedSlots.beltType;
+            ItemStack worn = BaublesApi.getBaubles(player)
+                    .getStackInSlot(BaubleExpandedSlots.getIndexesOfAssignedSlotsOfType(baubleSlot)[0]);
+            if (worn == null || !(worn.getItem() instanceof ItemCloak)
+                    || worn.getItemDamage() >= ItemCloak.subNames.length
+                    || !ItemCloak.subNames[worn.getItemDamage()].equals("storage")) {
                 return null;
-            } else {
-                EntityPlayer ent = ctx.getServerHandler().playerEntity;
-                if (ent == null) {
-                    return null;
-                } else {
-                    boolean hasServerGui = WitchingGadgets.proxy.getServerGuiElement(
-                            message.guiid,
-                            ent,
-                            world,
-                            (int) ent.posX,
-                            (int) ent.posY,
-                            (int) ent.posZ) != null;
-                    ent.openGui(
-                            WitchingGadgets.instance,
-                            message.guiid,
-                            ent.worldObj,
-                            MathHelper.floor_double(ent.posX),
-                            MathHelper.floor_double(ent.posY),
-                            MathHelper.floor_double(ent.posZ));
-                    return hasServerGui ? null : new MessageOpenCloak(ent, message.guiid);
-                }
             }
+
+            // openGui makes the new container before closing the old one, so close it first to save its contents
+            player.closeContainer();
+            player.openGui(
+                    WitchingGadgets.instance,
+                    message.guiid,
+                    player.worldObj,
+                    MathHelper.floor_double(player.posX),
+                    MathHelper.floor_double(player.posY),
+                    MathHelper.floor_double(player.posZ));
+            return null;
         }
     }
 }

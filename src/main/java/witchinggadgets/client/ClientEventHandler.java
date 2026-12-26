@@ -122,7 +122,6 @@ public class ClientEventHandler {
             inGemSearch = false;
             WGKeyHandler.gemLock = false;
             Minecraft mc = Minecraft.getMinecraft();
-            EntityPlayer player = mc.thePlayer;
             mc.setIngameFocus();
 
             int mx = event.x - mc.displayWidth / 2;
@@ -134,7 +133,7 @@ public class ClientEventHandler {
                     (mx < 0 ? -180 : 0) + (my < 0 ? 90 : 0)
                             + Math.abs((my < 0 ? -90 : 0) + Math.abs(Math.toDegrees(Math.acos(cx)) - 90)));
             int sel = angle > 288 ? 0 : angle < 72 ? 1 : 2 + (int) ((288 - angle) / 72);
-            WitchingGadgets.packetHandler.sendToServer(new MessagePrimordialGlove(player, (byte) 0, sel));
+            WitchingGadgets.packetHandler.sendToServer(new MessagePrimordialGlove((byte) 0, sel));
         }
     }
 

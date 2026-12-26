@@ -78,7 +78,7 @@ public class WGKeyHandler {
             if (thaumcraftFKey != null && thaumcraftFKey.getIsKeyPressed() && !keyDown[1]) {
                 if (player.isSneaking() && player.getCurrentEquippedItem() != null
                         && player.getCurrentEquippedItem().getItem() instanceof ItemPrimordialGlove)
-                    WitchingGadgets.packetHandler.sendToServer(new MessagePrimordialGlove(player, (byte) 1, 0));
+                    WitchingGadgets.packetHandler.sendToServer(new MessagePrimordialGlove((byte) 1, 0));
                 else if (gemLock) {
                     gemLock = false;
                     keyDown[1] = true;
