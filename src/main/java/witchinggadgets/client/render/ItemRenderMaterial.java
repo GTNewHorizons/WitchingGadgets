@@ -92,7 +92,7 @@ public class ItemRenderMaterial implements IItemRenderer {
                         break;
                 }
             }
-            if (scanAspects != null) {
+            if (scanAspects != null && scanAspects.size() > 0) {
                 int asp = entityclientplayermp.ticksExisted % (68 * scanAspects.size()) / 68;
                 aspectColour = scanAspects.getAspectsSorted()[asp].getColor();
             }
