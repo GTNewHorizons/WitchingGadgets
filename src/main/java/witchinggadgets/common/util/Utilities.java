@@ -21,6 +21,7 @@ import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.ai.attributes.IAttribute;
 import net.minecraft.entity.ai.attributes.IAttributeInstance;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.IInventory;
@@ -29,10 +30,14 @@ import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemBow;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.play.client.C07PacketPlayerDigging;
+import net.minecraft.network.play.server.S23PacketBlockChange;
 import net.minecraft.potion.Potion;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.world.World;
+import net.minecraftforge.common.ForgeHooks;
+import net.minecraftforge.event.world.BlockEvent;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.oredict.OreDictionary;
 
@@ -40,6 +45,7 @@ import org.apache.logging.log4j.Level;
 
 import baubles.api.BaublesApi;
 import baubles.api.expanded.BaubleExpandedSlots;
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Loader;
 import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.GTUtility;
@@ -441,6 +447,57 @@ public class Utilities {
     public static boolean isRightMaterial(Material mat, Material[] materials) {
         for (Material m : materials) if (m == mat) return true;
         return false;
+    }
+
+    /**
+     * Breaks a block next to the one the player is breaking, following the steps of
+     * {@link net.minecraft.server.management.ItemInWorldManager#tryHarvestBlock} on the server and of
+     * {@link net.minecraft.client.multiplayer.PlayerControllerMP#onPlayerDestroyBlock} on the client.
+     */
+    public static void breakExtraBlock(EntityPlayer player, int x, int y, int z, Material[] validMats) {
+        World world = player.worldObj;
+        if (!world.blockExists(x, y, z)) return;
+        Block block = world.getBlock(x, y, z);
+        int meta = world.getBlockMetadata(x, y, z);
+        boolean creative = player.capabilities.isCreativeMode;
+
+        if (block.isAir(world, x, y, z) || !isRightMaterial(block.getMaterial(), validMats)) return;
+        // Unbreakable blocks have a relative hardness of 0
+        if (block.getPlayerRelativeBlockHardness(player, world, x, y, z) == 0) return;
+        if (!creative && !block.canHarvestBlock(player, meta)) return;
+
+        int effectData = Block.getIdFromBlock(block) + (meta << 12);
+        if (world.isRemote) {
+            // Like Forge, wait for the server when the block has a tile entity
+            if (block.hasTileEntity(meta)) return;
+            world.playAuxSFX(2001, x, y, z, effectData);
+            if (block.removedByPlayer(world, player, x, y, z)) {
+                block.onBlockDestroyedByPlayer(world, x, y, z, meta);
+            }
+            // "Stop digging" makes the server send the block back if it is still there
+            FMLCommonHandler.instance().getClientToServerNetworkManager()
+                    .scheduleOutboundPacket(new C07PacketPlayerDigging(1, x, y, z, 0));
+            return;
+        }
+
+        // Forge needs a connected player for the break event, which some fake players are not
+        if (!(player instanceof EntityPlayerMP playerMP) || playerMP.playerNetServerHandler == null) return;
+        BlockEvent.BreakEvent event = ForgeHooks
+                .onBlockBreakEvent(world, playerMP.theItemInWorldManager.getGameType(), playerMP, x, y, z);
+        // An event handler may have already replaced the block
+        if (event.isCanceled() || world.getBlock(x, y, z) != block) return;
+
+        world.playAuxSFXAtEntity(player, 2001, x, y, z, effectData);
+        block.onBlockHarvested(world, x, y, z, meta, player);
+        if (block.removedByPlayer(world, player, x, y, z, !creative)) {
+            block.onBlockDestroyedByPlayer(world, x, y, z, meta);
+            if (!creative) {
+                block.harvestBlock(world, player, x, y, z, meta);
+                block.dropXpOnBlockBreak(world, x, y, z, event.getExpToDrop());
+            }
+        } else {
+            playerMP.playerNetServerHandler.sendPacket(new S23PacketBlockChange(x, y, z, world));
+        }
     }
 
     public static ItemStack getPickedBlock(World world, int x, int y, int z) {
