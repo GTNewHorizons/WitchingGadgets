@@ -22,7 +22,6 @@ import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IIcon;
-import net.minecraft.util.MathHelper;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.event.entity.living.LivingEvent;
@@ -274,14 +273,7 @@ public class ItemCloak extends Item implements IBaubleExpanded, ICosmeticAttacha
             }
             if (shouldActivate() && subNames[stack.getItemDamage()].equals("storage")) {
                 int kama = this.equals(WGContent.ItemKama) ? 5 : 4;
-                player.openGui(
-                        WitchingGadgets.instance,
-                        kama,
-                        player.worldObj,
-                        MathHelper.floor_double(player.posX),
-                        MathHelper.floor_double(player.posY),
-                        MathHelper.floor_double(player.posZ));
-                WitchingGadgets.packetHandler.sendToServer(new MessageOpenCloak(player, kama));
+                WitchingGadgets.packetHandler.sendToServer(new MessageOpenCloak(kama));
             }
 
             lastKeybindState = activateKey.getIsKeyPressed();
