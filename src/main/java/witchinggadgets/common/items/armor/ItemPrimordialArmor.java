@@ -1,6 +1,9 @@
 package witchinggadgets.common.items.armor;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 import net.minecraft.block.material.Material;
 import net.minecraft.client.Minecraft;
@@ -63,19 +66,19 @@ import witchinggadgets.common.util.Lib;
 public class ItemPrimordialArmor extends ItemFortressArmor implements IPrimordialCrafting, IPrimordialGear, IRunicArmor,
         IItemEvent, IBoots, IWarpingGear, IVisDiscountGear, IHazardProtector, IVoidwalker {
 
-    enum FlightStatus {
-        ON,
-        OFF
-    }
+    private static final Set<EntityPlayer> SERVER_FLIGHT_PLAYERS = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Set<EntityPlayer> CLIENT_FLIGHT_PLAYERS = Collections.newSetFromMap(new WeakHashMap<>());
 
     IIcon rune;
-
-    private FlightStatus flightStatus;
 
     public ItemPrimordialArmor(ArmorMaterial mat, int idx, int type) {
         super(mat, idx, type);
         this.setCreativeTab(WitchingGadgets.tabWG);
-        flightStatus = FlightStatus.OFF;
+        this.setMaxDamage(0);
+    }
+
+    private static void clearLegacyDamage(World world, ItemStack stack) {
+        if (!world.isRemote && stack.getItemDamage() != 0) stack.setItemDamage(0);
     }
 
     @Override
@@ -96,10 +99,7 @@ public class ItemPrimordialArmor extends ItemFortressArmor implements IPrimordia
     @Override
     public void onUpdate(ItemStack stack, World world, Entity entity, int slot, boolean equipped) {
         super.onUpdate(stack, world, entity, slot, equipped);
-        if ((!world.isRemote) && (stack.isItemDamaged())
-                && (entity.ticksExisted % 40 == 0)
-                && ((entity instanceof EntityLivingBase)))
-            stack.damageItem(-1, (EntityLivingBase) entity);
+        clearLegacyDamage(world, stack);
     }
 
     @Override
@@ -113,7 +113,7 @@ public class ItemPrimordialArmor extends ItemFortressArmor implements IPrimordia
 
     @Override
     public void onArmorTick(World world, EntityPlayer player, ItemStack stack) {
-        if (!world.isRemote && stack.isItemDamaged() && player.ticksExisted % 20 == 0) stack.damageItem(-1, player);
+        clearLegacyDamage(world, stack);
 
         byte armorcounter = 0;
         byte[] modescounter = { 0, 0, 0, 0, 0, 0 };
@@ -158,16 +158,6 @@ public class ItemPrimordialArmor extends ItemFortressArmor implements IPrimordia
             player.setAir(300);
             player.addPotionEffect(new PotionEffect(Potion.blindness.id, 202, 0, true));
             player.addPotionEffect(new PotionEffect(Potion.fireResistance.id, 202, 0, true));
-        }
-
-        // turn flight off or on
-        if ((armorcounter >= 2 && modescounter[0] >= 2)) {
-            flightStatus = FlightStatus.ON;
-            player.capabilities.allowFlying = true;
-        } else if (flightStatus == FlightStatus.ON) {
-            flightStatus = FlightStatus.OFF;
-            player.capabilities.allowFlying = false;
-            player.capabilities.isFlying = false;
         }
 
         switch (getAbility(stack))
@@ -382,6 +372,11 @@ public class ItemPrimordialArmor extends ItemFortressArmor implements IPrimordia
     }
 
     @Override
+    public boolean isItemTool(ItemStack stack) {
+        return stack.stackSize == 1;
+    }
+
+    @Override
     public boolean getIsRepairable(ItemStack s, ItemStack s2) {
         return false;
     }
@@ -593,6 +588,37 @@ public class ItemPrimordialArmor extends ItemFortressArmor implements IPrimordia
 
     @Override
     public void onUserTargeted(LivingSetAttackTargetEvent event, ItemStack stack) {}
+
+    /**
+     * Grants or revokes Aer armor flight per player without leaking state across players or overwriting unrelated
+     * flight sources when Primordial Armor is not actively granting flight.
+     */
+    public static void updateAerFlight(EntityPlayer player) {
+        if (player == null || player.worldObj == null) return;
+        Set<EntityPlayer> activeSet = player.worldObj.isRemote ? CLIENT_FLIGHT_PLAYERS : SERVER_FLIGHT_PLAYERS;
+        if (hasAerFlight(player)) {
+            activeSet.add(player);
+            player.capabilities.allowFlying = true;
+        } else if (activeSet.remove(player) && !player.capabilities.isCreativeMode) {
+            player.capabilities.allowFlying = false;
+            player.capabilities.isFlying = false;
+        }
+    }
+
+    static boolean hasAerFlight(EntityPlayer player) {
+        if (player == null) return false;
+        int aerPieces = 0;
+        for (int slot = 0; slot < 4; slot++) {
+            ItemStack armor = player.getCurrentArmor(slot);
+            if (armor != null && armor.getItem() instanceof ItemPrimordialArmor
+                    && armor.hasTagCompound()
+                    && armor.getTagCompound().getInteger("currentMode") == 1) {
+                aerPieces++;
+                if (aerPieces >= 2) return true;
+            }
+        }
+        return false;
+    }
 
     @Override
     @Optional.Method(modid = "gregtech_nh")

@@ -301,7 +301,8 @@ public class ItemCloak extends Item implements IBaubleExpanded, ICosmeticAttacha
                         stack.getTagCompound().setBoolean(TAG_SPECTRAL, false);
             if (subNames[stack.getItemDamage()].equals("raven")) {
                 if (!player.onGround && !player.isOnLadder()) {
-                    if (player.capabilities.isFlying || Hover.getHover(player.getEntityId())) {
+                    if ((player.capabilities.allowFlying && player.capabilities.isFlying)
+                            || Hover.getHover(player.getEntityId())) {
                         if (player.moveForward > 0) player.moveFlying(0, 1, .05f);
                         player.motionY *= 1.125;
                     } else if (player.motionY < 0
