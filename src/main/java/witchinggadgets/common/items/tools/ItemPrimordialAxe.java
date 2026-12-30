@@ -13,7 +13,7 @@ import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.Blocks;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.EnumAction;
 import net.minecraft.item.EnumRarity;
 import net.minecraft.item.ItemArmor;
@@ -243,8 +243,8 @@ public class ItemPrimordialAxe extends ItemAxe
 
     @Override
     public boolean onBlockStartBreak(ItemStack stack, int ix, int iy, int iz, EntityPlayer player) {
-        World world = player.worldObj;
-        MovingObjectPosition mop = this.getMovingObjectPositionFromPlayer(world, player, true);
+        if (!(player instanceof EntityPlayerMP playerMP)) return false;
+        MovingObjectPosition mop = this.getMovingObjectPositionFromPlayer(player.worldObj, player, true);
         if (mop == null) return false;
         int side = mop.sideHit;
         int[] range = new int[3];
@@ -253,27 +253,9 @@ public class ItemPrimordialAxe extends ItemAxe
         range[2] = side == 2 || side == 3 ? 0 : 1;
         for (int yy = -range[1]; yy <= range[1]; yy++)
             for (int zz = -range[2]; zz <= range[2]; zz++) for (int xx = -range[0]; xx <= range[0]; xx++) {
-                int x = ix + xx;
-                int y = iy + yy;
-                int z = iz + zz;
-                if (!world.blockExists(x, y, z)) continue;
-                Block block = world.getBlock(x, y, z);
-                int meta = world.getBlockMetadata(x, y, z);
-                Material mat = world.getBlock(x, y, z).getMaterial();
-
-                if (!world.isRemote && block != null
-                        && !block.isAir(world, x, y, z)
-                        && block.getPlayerRelativeBlockHardness(player, world, x, y, z) != 0) {
-                    if (!block.canHarvestBlock(player, meta) || !Utilities.isRightMaterial(mat, validMats)) continue;
-                    if (!player.capabilities.isCreativeMode && block != Blocks.bedrock) {
-                        int localMeta = world.getBlockMetadata(x, y, z);
-                        if (block.removedByPlayer(world, player, x, y, z, true))
-                            block.onBlockDestroyedByPlayer(world, x, y, z, localMeta);
-                        block.onBlockHarvested(world, x, y, z, localMeta, player);
-                        block.harvestBlock(world, player, x, y, z, localMeta);
-                    } else world.setBlockToAir(x, y, z);
-                    if (!world.isRemote) world.playAuxSFX(2001, x, y, z, Block.getIdFromBlock(block) + (meta << 12));
-                }
+                // The targeted block itself is broken by the game
+                if (xx == 0 && yy == 0 && zz == 0) continue;
+                Utilities.breakExtraBlock(playerMP, ix + xx, iy + yy, iz + zz, validMats);
             }
         return false;
     }
