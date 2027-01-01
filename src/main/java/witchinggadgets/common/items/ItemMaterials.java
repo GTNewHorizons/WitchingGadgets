@@ -483,7 +483,7 @@ public class ItemMaterials extends Item {
             if (stack.hasTagCompound()) {
                 ScanResult scan = Utilities
                         .readScanResultFromNBT(stack.getTagCompound().getCompoundTag("scanResult"), world);
-                if (!ScanManager.hasBeenScanned(player, scan)) {
+                if (scan != null && !ScanManager.hasBeenScanned(player, scan)) {
                     if (world.isRemote && ScanManager.completeScan(player, scan, "@"))
                         PacketHandler.INSTANCE.sendToServer(new PacketScannedToServer(scan, player, "@"));
                     player.inventory.decrStackSize(player.inventory.currentItem, 1);
