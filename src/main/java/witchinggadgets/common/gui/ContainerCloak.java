@@ -3,24 +3,22 @@ package witchinggadgets.common.gui;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.Container;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
 import witchinggadgets.common.items.baubles.ItemCloak;
-import witchinggadgets.common.util.Utilities;
 
 public class ContainerCloak extends Container {
 
     private final World worldObj;
     public InventoryCloak input = new InventoryCloak(this);
     ItemStack cloak;
-    EntityPlayer player;
     private static final int POUCH_SLOT_AMOUNT = 27;
 
     public ContainerCloak(InventoryPlayer iinventory, World world, ItemStack cloak) {
         this.worldObj = world;
-        this.player = iinventory.player;
         this.cloak = cloak;
 
         for (int a = 0; a < POUCH_SLOT_AMOUNT; a++)
@@ -69,6 +67,12 @@ public class ContainerCloak extends Container {
         return true;
     }
 
+    // The worn cloak can be saved or dropped while the GUI is still open, so it must always be up to date.
+    @Override
+    public void onCraftMatrixChanged(IInventory inventory) {
+        if (!this.worldObj.isRemote && this.cloak != null) ItemCloak.setStoredItems(this.cloak, this.input.stackList);
+    }
+
     @Override
     public void onContainerClosed(EntityPlayer par1EntityPlayer) {
         super.onContainerClosed(par1EntityPlayer);
@@ -81,8 +85,6 @@ public class ContainerCloak extends Container {
                 return;
             }
             ItemCloak.setStoredItems(this.cloak, this.input.stackList);
-
-            Utilities.updateActiveMagicalCloak(player, cloak);
         }
     }
 }
